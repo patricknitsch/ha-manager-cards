@@ -135,6 +135,10 @@ const MAKER_META = {
   'schlueter-manager-card': { name: 'Schlüter', icon: 'mdi:heat-wave' },
   'localthings-manager-card': { name: 'Samsung', icon: 'mdi:alpha-l-box' },
   'pihole-manager-card': { name: 'Pi-hole', icon: 'mdi:pi-hole' },
+  'synology-manager-card': { name: 'Synology', icon: 'mdi:nas' },
+  'updater-manager-card': { name: 'Ultimate Updater', icon: 'mdi:update' },
+  'printer-manager-card': { name: '3D-Drucker', icon: 'mdi:printer-3d' },
+  'senec-manager-card': { name: 'SENEC', icon: 'mdi:home-battery' },
 };
 
 const DOMAIN_ICON = {

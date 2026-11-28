@@ -20,6 +20,7 @@ Alle Karten stecken in **einer** Datei (`dist/ha-manager-cards.js`). In Home Ass
 | Schlüter Manager | `custom:schlueter-manager-card` | `ojmicroline_thermostat` |
 | Pi-hole Manager | `custom:pihole-manager-card` | `pi_hole` |
 | LocalThings Manager | `custom:localthings-manager-card` | `localthings` |
+| 3D-Drucker | `custom:printer-manager-card` | `bambuddy`, `bambu_lab`, `octoprint`, `prusalink`, `moonraker` … |
 | Synology Manager | `custom:synology-manager-card` | `synology_dsm` (+ `wake_on_lan`) |
 | Ultimate Updater | `custom:updater-manager-card` | `ultimate_updater` ([Proxmox Ultimate Updater](https://github.com/BassT23/Proxmox)) |
 | SENEC Manager | `custom:senec-manager-card` | `senec` ([ha-senec-v3](https://github.com/marq24/ha-senec-v3)) |
@@ -40,7 +41,7 @@ Updates kommen über den Marketplace, sobald ein neues Release angelegt ist.
 `dist/ha-manager-cards.js` nach `/config/www/ha-manager-cards/` kopieren und als Ressource (Typ *JavaScript-Modul*) eintragen:
 
 ```
-/local/ha-manager-cards/ha-manager-cards.js?v=1.15.0
+/local/ha-manager-cards/ha-manager-cards.js?v=1.16.0
 ```
 
 Bei jedem Update die Versionsnummer in der URL erhöhen, sonst lädt der Browser die alte Datei aus dem Cache.
@@ -115,7 +116,7 @@ Der AWTRIX-Studio-Link (`integration: awtrix_studio`, `path: /awtrix-studio`) ze
 
 Sobald es Links beider Gruppen gibt, schaltet ein Umschalter neben „Seiten“ zwischen **Geräte** und **Links** um; die Auswahl
 merkt sich der Browser. Zu den Geräten gehören Links zu ESPHome, Grohe, LocalThings, Miele, Schlüter, Shelly, Tasmota, X-Sense,
-Pi-hole, Proxmox und Synology, alles andere zu den Links. `group: devices` bzw. `group: links` am Link legt die Gruppe fest
+Pi-hole, Proxmox, Synology und 3D-Drucker, alles andere zu den Links. `group: devices` bzw. `group: links` am Link legt die Gruppe fest
 (z. B. für den Speicher), `link_switch: false` zeigt wieder alle Links untereinander. Hat die ausgeblendete Gruppe Warnungen
 (z. B. Updates oder gestörte Integrationen), steht ihre Anzahl am Umschalter.
 
@@ -187,7 +188,7 @@ dann werden aktive Geräte hell und inaktive gedimmt dargestellt. Ohne Helfer si
 
 In der Statusleiste pulsieren Licht, Heizung, Fenster, Rollos, Schalter und das offene Ventil, sobald etwas aktiv ist.
 Die Raumkacheln zeigen zusätzlich Boiler, Waschmaschine, Trockner, Backofen, Kochfeld, Dampfgarer, Geschirrspüler, Rauchmelder,
-Server und Pi-hole mit der Anzahl eingeschalteter Geräte (erkannt am Gerätenamen, deutsch oder englisch, bzw. an der Integration;
+Server, Pi-hole und 3D-Drucker mit der Anzahl eingeschalteter Geräte (erkannt am Gerätenamen, deutsch oder englisch, bzw. an der Integration;
 Messdose und Gerät zählen zusammen als eines), in derselben Farbe wie die Gerätekachel. Ausgeschaltete oder deaktivierte Geräte
 erscheinen nicht, Mediengeräte nur während einer Wiedergabe.
 
@@ -241,6 +242,23 @@ type: custom:synology-manager-card
 warn: 80   # Auslastung ab % gelb
 crit: 95   # ab % rot
 ```
+
+## 3D-Drucker Card
+
+Für BamBuddy, [ha-bambulab](https://github.com/greghesp/ha-bambulab), OctoPrint, PrusaLink, Moonraker und ähnliche Integrationen.
+Die Rollen der Entitäten (Zustand, Fortschritt, Restzeit, Temperaturen, Tasten, AMS-Fächer) werden am Namen erkannt,
+deutsch oder englisch. Je Drucker eine Kachel mit Zustand, aktuellem Druck, Fortschritt, Restzeit, Ende, Schicht,
+Düsen-, Bett- und Kammertemperatur (Ist / Soll), Vorschaubild bzw. Kamera beim Drucken, AMS-Fächern mit Farbe, Material
+und Restmenge, HMS-Fehlern, Wartung und Firmware-Update. Tasten: Weboberfläche, Licht, Kamera, Pause/Fortsetzen, Abbrechen (mit Rückfrage).
+Farben: rot druckt, gelb pausiert, grün bereit. In den Raumkacheln erscheinen eingeschaltete Drucker als Symbol mit Anzahl.
+
+```yaml
+type: custom:printer-manager-card
+integrations: [bambuddy, octoprint]   # optional, Standard: alle bekannten
+camera: true                          # beim Drucken Kamerabild statt Vorschau
+```
+
+Für den Link fasst `integration: 3d_printer` alle Drucker-Integrationen zusammen (Badge, Farbe, Beschreibung).
 
 ## Ultimate Updater Card
 

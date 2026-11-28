@@ -32,7 +32,7 @@
  *   switches: true                             # Statuskachel „Schalter an/aus“ (Steckdosen, Relais, Messdosen); false blendet sie aus
  */
 {
-const VERSION = '2.14.0';
+const VERSION = '2.15.0';
 const BAD = ['unavailable', 'unknown'];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (st) => { if (!st || BAD.includes(st.state)) return null; const v = parseFloat(st.state); return Number.isNaN(v) ? null : v; };
@@ -60,12 +60,13 @@ const APPS = [
   { k: 'smoke', re: /rauchmelder|smoke|^rm\b/i, icon: 'mdi:smoke-detector-variant', name: 'Rauchmelder', c: '#f44336' },
   { k: 'pihole', re: /pi-?hole/i, icon: 'mdi:pi-hole', name: 'Pi-hole', c: '#ff9800' },
   { k: 'server', re: /server|proxmox|\bnas\b|synology/i, icon: 'mdi:server', name: 'Server', c: '#9c27b0' },
+  { k: 'printer', re: /3d.?(drucker|printer)|bambu|octoprint|prusa|ender|voron|klipper/i, icon: 'mdi:printer-3d-nozzle', name: '3D-Drucker', c: '#f44336' },
 ];
 const PLUG = /messdose|steckdose|zwischenstecker|plug/i;
 // Integrationslinks, deren Farbe sich aus den aktiven Geräten ergibt (andere mit auto_color: true)
-const AUTO_LINKS = ['esphome', 'grohe_smarthome', 'localthings', 'miele_lan', 'ojmicroline_thermostat', 'shelly', 'tasmota', 'xsense', 'pi_hole', 'proxmoxve', 'synology_dsm', 'ultimate_updater'];
+const AUTO_LINKS = ['esphome', 'grohe_smarthome', 'localthings', 'miele_lan', 'ojmicroline_thermostat', 'shelly', 'tasmota', 'xsense', 'pi_hole', 'proxmoxve', 'synology_dsm', 'ultimate_updater', '3d_printer'];
 // Links dieser Integrationen gehören zur Gruppe „Geräte“ (Umschalter Geräte/Links)
-const DEVICE_LINKS = ['esphome', 'grohe_smarthome', 'localthings', 'miele_lan', 'ojmicroline_thermostat', 'shelly', 'tasmota', 'xsense', 'pi_hole', 'proxmoxve', 'synology_dsm'];
+const DEVICE_LINKS = ['esphome', 'grohe_smarthome', 'localthings', 'miele_lan', 'ojmicroline_thermostat', 'shelly', 'tasmota', 'xsense', 'pi_hole', 'proxmoxve', 'synology_dsm', '3d_printer'];
 const APPS_EXCL = /ha-mcp|mcp server/i;   // Dienste, keine Geräte
 const DWD_COLOR = ['var(--disabled-color, #9e9e9e)', '#ffeb3b', '#ff9800', '#f44336', '#9c27b0'];
 const DWD_TEXT = ['keine Warnung', 'Wetterwarnung', 'Markantes Wetter', 'Unwetterwarnung', 'Extremes Unwetter'];
@@ -571,7 +572,8 @@ class HomeDashboardCard extends HTMLElement {
       if (!['unknown', 'unavailable'].includes(v)) return v.split(',').map((x) => x.trim()).filter(Boolean).sort();
     }
     if (Array.isArray(this._monSel)) return this._monSel;
-    const d = new Set([...(this._config.links || []).map((l) => l.integration), ...(this._config.makers || []).map((m) => m.integration)].filter(Boolean));
+    const d = new Set([...(this._config.links || []).map((l) => l.integration), ...(this._config.makers || []).map((m) => m.integration)]
+      .flatMap((x) => (x === '3d_printer' ? (window.__hmcPrinterPlats || []).filter((p) => Object.values(this._hass?.entities || {}).some((e) => e.platform === p)) : [x])).filter(Boolean));
     return [...d].sort();
   }
 
@@ -1070,8 +1072,10 @@ class HomeDashboardCard extends HTMLElement {
     this._lsFor = hass.states; this._lsEnt = hass.entities;
     if (this._lsCache[integration]) return this._lsCache[integration];
     const devs = {}; let upd = 0; let act = 0;
+    // 3d_printer: alle Drucker-Integrationen zusammen (BamBuddy, OctoPrint, …)
+    const plats = integration === '3d_printer' ? (window.__hmcPrinterPlats || []) : [integration];
     for (const e of Object.values(hass.entities || {})) {
-      if (e.platform !== integration || !e.device_id || e.hidden) continue;
+      if (!plats.includes(e.platform) || !e.device_id || e.hidden) continue;
       const st = hass.states[e.entity_id];
       if (!st) continue;
       const dom = e.entity_id.split('.')[0];
@@ -1267,7 +1271,7 @@ class HomeDashboardCard extends HTMLElement {
       const r = window.__hmcActRaw ? window.__hmcActRaw(hass, d.id) : { a: '', on: false };
       // Proxmox-Geräte sind immer Server, Pi-hole-Geräte immer Pi-hole – unabhängig vom Namen (z. B. Container „pihole-backup“)
       if (r.meta || r.sub) continue; // Update-Verwaltung bzw. Volume/Laufwerk eines NAS
-      const g = APPS_EXCL.test(name) ? null : r.p ? APPS.find((x) => x.k === (r.p === 'pi_hole' ? 'pihole' : 'server')) : APPS.find((x) => x.re.test(name));
+      const g = APPS_EXCL.test(name) ? null : r.p ? APPS.find((x) => x.k === (r.p === 'pi_hole' ? 'pihole' : r.p === 'printer' ? 'printer' : 'server')) : APPS.find((x) => x.re.test(name));
       if (!g) continue;
       if (!r.on) continue; // ausgeschaltet oder nicht erreichbar: kein Symbol
       const x = (groups[g.k] ||= { g, plug: 0, dev: 0, act: 0, kinds: new Set() });

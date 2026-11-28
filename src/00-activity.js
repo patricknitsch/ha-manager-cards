@@ -18,6 +18,79 @@
     idxFor = hass.entities; idx = {};
     for (const e of Object.values(hass.entities)) if (e.device_id && !e.hidden && !e.disabled_by) (idx[e.device_id] ||= []).push(e);
   };
+  // Integrationen für 3D-Drucker (BamBuddy, ha-bambulab, OctoPrint, PrusaLink, Moonraker …)
+  const PRN = (window.__hmcPrinterPlats ||= ['bambuddy', 'bambu_lab', 'octoprint', 'prusalink', 'moonraker', 'klipper', 'elegoo_printer', 'creality', 'anycubic_cloud', 'flashforge']);
+  const PRN_ACT = { printing: 'pw', error: 'pw', paused: 'li', idle: 'sw', finished: 'sw' };
+  const PBAD = ['unavailable', 'unknown', ''];
+  /** Rollen der Entitäten eines Druckergeräts und sein Zustand:
+   * { kind: 'printer'|'ams'|'hub'|'', state: printing|paused|error|finished|idle|offline, e: {Rolle: entity_id}, slots: [entity_id] } */
+  window.__hmcPrinter = (hass, devId) => {
+    ensureIdx(hass);
+    const r = { kind: '', state: 'offline', e: {}, slots: [], online: null };
+    for (const x of idx[devId] || []) {
+      if (!PRN.includes(x.platform)) continue;
+      const st = hass.states[x.entity_id]; if (!st) continue;
+      const k = `${x.translation_key || ''}|${x.entity_id}`.toLowerCase(); const dom = x.entity_id.split('.')[0]; const dc = st.attributes.device_class;
+      const set = (role) => { r.e[role] ||= x.entity_id; };
+      if (dom === 'sensor' && (st.attributes.tray_id != null || /fach_\d|tray_\d|slot_\d/.test(k)) && !/aktives|active_filament|externe|external/.test(k)) { r.slots.push(x.entity_id); continue; }
+      if (dom === 'sensor' && /externe_spule|external_spool|vt_tray/.test(k)) { set('ext'); continue; }
+      if (dom === 'sensor' && /aktives_filament|active_filament|active_tray/.test(k)) { set('active'); continue; }
+      switch (dom) {
+        case 'binary_sensor':
+          if (dc === 'connectivity' || /online/.test(k)) set('online');
+          else if (/printing_error|druckfehler/.test(k)) set('err');
+          else if (/printing$|\|printing|_printing$/.test(k)) set('printing');
+          break;
+        case 'sensor':
+          if (/hms|printing_error|fehler/.test(k) && !/fehlgeschlagen|failed/.test(k)) set('hms');
+          else if (/druckstatus|print_status|current_state|gcode_state|printer_state|print_state/.test(k)) set('status');
+          else if (/druckphase|stage|current_stage/.test(k)) set('stage');
+          else if (/fortschritt|progress|job_percentage|percent/.test(k)) set('progress');
+          else if (/restzeit|remaining/.test(k)) set('remaining');
+          else if (dc === 'timestamp' && /ende|end_time|finish/.test(k)) set('end');
+          else if (dc === 'timestamp' && /start/.test(k)) set('start');
+          else if (/aktueller_druck|current_file$|task_name|subtask|gcode_file|druckauftrag|job_name/.test(k) && !/size|gr(o|ö)(ß|ss)e/.test(k)) set('file');
+          else if (/aktuelle_schicht|current_layer/.test(k)) set('layer');
+          else if (/schichten_gesamt|total_layer/.test(k)) set('layers');
+          else if (/wartung|maintenance/.test(k)) set('maint');
+          else if (dc === 'temperature' && /kammer|chamber/.test(k)) set('chamber');
+          else if (dc === 'temperature' && /ziel|target/.test(k)) { if (/bett|bed/.test(k)) set('bedT'); else set('nozzleT'); }
+          else if (dc === 'temperature' && /bett|bed/.test(k)) set('bed');
+          else if (dc === 'temperature' && /d(u|ü)se|nozzle|tool|hotend|extruder/.test(k)) set('nozzle');
+          else if (dc === 'temperature') set('temp');
+          else if (dc === 'humidity') set('hum');
+          break;
+        case 'number':
+          if (/bett|bed/.test(k)) set('bedT'); else if (/d(u|ü)se|nozzle|tool|hotend|extruder/.test(k)) set('nozzleT');
+          break;
+        case 'button':
+          if (/fortsetzen|resume/.test(k)) set('resume');
+          else if (/pausieren|pause/.test(k)) set('pause');
+          else if (/abbrech|stop_job|cancel|druck_stop|stop_print/.test(k)) set('stop');
+          break;
+        case 'camera': set('camera'); break;
+        case 'image': if (/vorschau|cover|preview|thumbnail|titel/.test(k)) set('preview'); break;
+        case 'light': set('light'); break;
+        case 'update': if (/firmware/.test(k)) set('fw'); break;
+        default: break;
+      }
+    }
+    if (r.e.status || r.e.progress || r.e.printing) r.kind = 'printer';
+    else if (r.slots.length) r.kind = 'ams';
+    else if ((idx[devId] || []).some((x) => PRN.includes(x.platform))) r.kind = 'hub';
+    if (r.kind !== 'printer') return r;
+    const S = (id) => (id ? hass.states[id] : null);
+    const on = S(r.e.online); r.online = on ? on.state === 'on' : null;
+    const st = (S(r.e.status)?.state || '').toLowerCase(); const pb = S(r.e.printing)?.state;
+    if (r.online === false || /offline|disconnect|getrennt/.test(st)) r.state = 'offline';
+    else if (/paus/.test(st)) r.state = 'paused';
+    else if (/error|fail|fehler/.test(st) || S(r.e.err)?.state === 'on') r.state = 'error';
+    else if (/print|run|busy|prepar|heat|slic|calibr|start|druckt/.test(st) || pb === 'on') r.state = 'printing';
+    else if (/finish|complete|fertig/.test(st)) r.state = 'finished';
+    else if (PBAD.includes(st) && pb !== 'off' && r.online !== true) r.state = 'offline';
+    else r.state = 'idle';
+    return r;
+  };
   const UPD_ACT = { sec: 'pw', upd: 'ph', reboot: 'srv', ok: 'sw' };
   const num = (st) => { const v = parseFloat(st?.state); return Number.isNaN(v) ? 0 : v; };
   /** Update-Status eines vom Ultimate Updater verwalteten Systems:
@@ -54,6 +127,12 @@
       // Ultimate Updater: Farbe nach Update-Status (rot Sicherheitsupdates, orange Updates, lila Neustart nötig, grün aktuell)
       const u = window.__hmcUpd(hass, devId);
       return (res[devId] = { a: UPD_ACT[u.s] || '', cap: u.sys, on: u.sys && u.s !== 'off', p: ents[0].platform, meta: true, u });
+    }
+    if (ents.some((e) => PRN.includes(e.platform))) {
+      // 3D-Drucker: rot druckt, gelb pausiert, grün bereit; AMS und Server-Geräte (BamBuddy) sind keine eigenen Drucker
+      const pr = window.__hmcPrinter(hass, devId);
+      if (pr.kind === 'printer') return (res[devId] = { a: PRN_ACT[pr.state] || '', cap: true, on: pr.state !== 'offline', p: 'printer', pr });
+      if (pr.kind) return (res[devId] = { a: '', cap: false, on: false, p: 'printer', sub: true });
     }
     let watt = 0; let run = false; let light = false; let sw = false; let cap = false; let srv = null; let online = false; let on2 = false; let water = false; let clim = false; let psw = false; let xs = false; let pwr = null; let plat = null;
     for (const e of idx[devId] || []) {
