@@ -1,4 +1,4 @@
-/*! HA Manager Cards 1.16.0 – 17 Karten: awtrix-screen-card, esphome-manager-card, grohe-manager-card, localthings-manager-card, miele-manager-card, pihole-manager-card, printer-manager-card, proxmox-manager-card, schlueter-manager-card, senec-manager-card, shelly-manager-card, synology-manager-card, tasmota-manager-card, updater-manager-card, xsense-manager-card, area-overview-card, home-dashboard-card */
+/*! HA Manager Cards 1.16.1 – 17 Karten: awtrix-screen-card, esphome-manager-card, grohe-manager-card, localthings-manager-card, miele-manager-card, pihole-manager-card, printer-manager-card, proxmox-manager-card, schlueter-manager-card, senec-manager-card, shelly-manager-card, synology-manager-card, tasmota-manager-card, updater-manager-card, xsense-manager-card, area-overview-card, home-dashboard-card */
 
 /* ===== 00-activity.js ===== */
 {
@@ -11118,7 +11118,7 @@ if (!customElements.get('home-summary-card')) {
  *   switches: true                             # Statuskachel „Schalter an/aus“ (Steckdosen, Relais, Messdosen); false blendet sie aus
  */
 {
-const VERSION = '2.15.0';
+const VERSION = '2.15.1';
 const BAD = ['unavailable', 'unknown'];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (st) => { if (!st || BAD.includes(st.state)) return null; const v = parseFloat(st.state); return Number.isNaN(v) ? null : v; };
@@ -12097,7 +12097,7 @@ class HomeDashboardCard extends HTMLElement {
       let ids = cfg ? [].concat(cfg) : null;
       if (!ids) {
         const prefs = await hass.callWS({ type: 'energy/get_prefs' });
-        ids = (prefs?.energy_sources || []).filter((x) => x.type === 'water').map((x) => x.stat_consumption).filter(Boolean);
+        ids = (prefs?.energy_sources || []).filter((x) => x.type === 'water').map((x) => x.stat_energy_from || x.stat_consumption).filter(Boolean);
       }
       if (!ids.length) { this._water = null; return; }
       let sum = 0; let unit = ''; let ok = false;
@@ -12880,4 +12880,4 @@ if (!customElements.get('home-dashboard-card')) {
 
 }
 
-console.info('%c HA-MANAGER-CARDS %c 1.16.0 ', 'background:#03a9f4;color:#fff', 'background:#eee;color:#333');
+console.info('%c HA-MANAGER-CARDS %c 1.16.1 ', 'background:#03a9f4;color:#fff', 'background:#eee;color:#333');
